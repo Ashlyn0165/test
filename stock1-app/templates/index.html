@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>股票查询系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px 30px;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        #stockInput {
+            flex: 1;
+            padding: 15px 20px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        #stockInput:focus {
+            border-color: #667eea;
+        }
+
+        #searchBtn {
+            padding: 15px 30px;
+            font-size: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+        }
+
+        #searchBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        #searchBtn:active {
+            transform: translateY(0);
+        }
+
+        #searchBtn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .examples {
+            margin-bottom: 30px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 10px;
+        }
+
+        .examples p {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .example-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .example-tag {
+            padding: 6px 12px;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .example-tag:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            display: none;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .result {
+            display: none;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .stock-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stock-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .stock-name {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .stock-symbol {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .stock-price {
+            font-size: 48px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        .stock-change {
+            font-size: 20px;
+            padding: 8px 15px;
+            border-radius: 8px;
+            display: inline-block;
+        }
+
+        .stock-change.positive {
+            background: rgba(76, 175, 80, 0.3);
+        }
+
+        .stock-change.negative {
+            background: rgba(244, 67, 54, 0.3);
+        }
+
+        .stock-details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+        }
+
+        .detail-item {
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 10px;
+        }
+
+        .detail-label {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            font-size: 18px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .error {
+            display: none;
+            background: #ffebee;
+            color: #c62828;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #c62828;
+        }
+
+        .chart-container {
+            display: none;
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .chart-container h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .history-table {
+            display: none;
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            overflow-x: auto;
+        }
+
+        .history-table h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: bold;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        tr:hover {
+            background: #f5f5f5;
+        }
+
+        .price-up {
+            color: #4caf50;
+        }
+
+        .price-down {
+            color: #f44336;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 0 30px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px;
+            background: #f5f5f5;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .profit-calculator {
+            display: none;
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .profit-calculator h3 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .calculator-inputs {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .input-group label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        .input-group input {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus {
+            border-color: #667eea;
+        }
+
+        .calculate-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .calculate-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .profit-result {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .profit-result h4 {
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        .profit-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .profit-stat {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .profit-stat-label {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .profit-stat-value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .profit-positive {
+            background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);
+        }
+
+        .profit-negative {
+            background: linear-gradient(135deg, #f44336 0%, #e53935 100%);
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .stock-price {
+                font-size: 36px;
+            }
+
+            .stock-details {
+                grid-template-columns: 1fr;
+            }
+
+            table {
+                font-size: 12px;
+            }
+
+            th, td {
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📈 股票查询系统</h1>
+            <p>实时获取美股、A股价格信息（新浪财经数据源）</p>
+        </div>
+
+        <div class="content">
+            <div class="search-box">
+                <input type="text" id="stockInput" placeholder="输入股票代码，如 AAPL" />
+                <button id="searchBtn" onclick="searchStock()">查询</button>
+            </div>
+
+            <div class="examples">
+                <p><strong>热门股票示例：</strong></p>
+                <div class="example-tags">
+                    <span class="example-tag" onclick="quickSearch('AAPL')">🍎 AAPL 苹果</span>
+                    <span class="example-tag" onclick="quickSearch('MSFT')">💻 MSFT 微软</span>
+                    <span class="example-tag" onclick="quickSearch('TSLA')">🚗 TSLA 特斯拉</span>
+                    <span class="example-tag" onclick="quickSearch('600519')">🍶 600519 茅台</span>
+                    <span class="example-tag" onclick="quickSearch('000001')">🏦 000001 平安</span>
+                    <span class="example-tag" onclick="quickSearch('600036')">🏛️ 600036 招行</span>
+                </div>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>正在获取数据...</p>
+            </div>
+
+            <div class="error" id="error"></div>
+
+            <div class="result" id="result">
+                <div class="stock-card">
+                    <div class="stock-header">
+                        <div>
+                            <div class="stock-name" id="companyName"></div>
+                            <div class="stock-symbol" id="stockSymbol"></div>
+                        </div>
+                        <div id="stockDate" style="opacity: 0.9;"></div>
+                    </div>
+                    <div class="stock-price" id="stockPrice"></div>
+                    <div class="stock-change" id="stockChange"></div>
+                </div>
+
+                <div class="stock-details">
+                    <div class="detail-item">
+                        <div class="detail-label">开盘价</div>
+                        <div class="detail-value" id="openPrice"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">最高价</div>
+                        <div class="detail-value" id="highPrice"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">最低价</div>
+                        <div class="detail-value" id="lowPrice"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">成交量</div>
+                        <div class="detail-value" id="volume"></div>
+                    </div>
+                </div>
+
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="showTab('chart')">📈 价格走势</button>
+                    <button class="tab-btn" onclick="showTab('candlestick')">🕯️ K线图</button>
+                    <button class="tab-btn" onclick="showTab('table')">📋 历史数据</button>
+                    <button class="tab-btn" onclick="showTab('profit')">💰 盈亏计算</button>
+                </div>
+
+                <div class="chart-container" id="chartContainer">
+                    <h3>30日价格走势</h3>
+                    <canvas id="priceChart"></canvas>
+                </div>
+
+                <div class="chart-container" id="candlestickContainer">
+                    <h3>30日K线图（蜡烛图）</h3>
+                    <canvas id="candlestickChart" height="400"></canvas>
+                </div>
+
+                <div class="profit-calculator" id="profitCalculator">
+                    <h3>💰 盈亏计算器</h3>
+                    <div class="calculator-inputs">
+                        <div class="input-group">
+                            <label>买入价格 ($)</label>
+                            <input type="number" id="purchasePrice" placeholder="如: 150.50" step="0.01" min="0">
+                        </div>
+                        <div class="input-group">
+                            <label>买入股数</label>
+                            <input type="number" id="shareCount" placeholder="如: 100" step="1" min="1">
+                        </div>
+                    </div>
+                    <button class="calculate-btn" onclick="calculateProfit()">计算盈亏</button>
+                    
+                    <div class="profit-result" id="profitResult">
+                        <h4>📊 投资收益分析</h4>
+                        <div class="profit-stats">
+                            <div class="profit-stat">
+                                <div class="profit-stat-label">总投资</div>
+                                <div class="profit-stat-value" id="totalInvestment">$0</div>
+                            </div>
+                            <div class="profit-stat">
+                                <div class="profit-stat-label">当前市值</div>
+                                <div class="profit-stat-value" id="currentValue">$0</div>
+                            </div>
+                            <div class="profit-stat">
+                                <div class="profit-stat-label">盈亏金额</div>
+                                <div class="profit-stat-value" id="profitAmount">$0</div>
+                            </div>
+                            <div class="profit-stat">
+                                <div class="profit-stat-label">盈亏比例</div>
+                                <div class="profit-stat-value" id="profitPercent">0%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="history-table" id="historyTable">
+                    <h3>历史每日价格</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>开盘价</th>
+                                <th>最高价</th>
+                                <th>最低价</th>
+                                <th>收盘价</th>
+                                <th>涨跌幅</th>
+                                <th>成交量</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const input = document.getElementById('stockInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const loading = document.getElementById('loading');
+        const result = document.getElementById('result');
+        const error = document.getElementById('error');
+        let priceChart = null;
+        let candlestickChart = null;
+        let currentSymbol = '';
+        let currentPrice = 0;
+        let historyData = [];
+
+        // 回车键搜索
+        input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                searchStock();
+            }
+        });
+
+        function quickSearch(symbol) {
+            input.value = symbol;
+            searchStock();
+        }
+
+        function showTab(tab) {
+            const chartContainer = document.getElementById('chartContainer');
+            const candlestickContainer = document.getElementById('candlestickContainer');
+            const historyTable = document.getElementById('historyTable');
+            const profitCalculator = document.getElementById('profitCalculator');
+            const tabs = document.querySelectorAll('.tab-btn');
+            
+            tabs.forEach(btn => btn.classList.remove('active'));
+            
+            // 隐藏所有容器
+            chartContainer.style.display = 'none';
+            candlestickContainer.style.display = 'none';
+            historyTable.style.display = 'none';
+            profitCalculator.style.display = 'none';
+            
+            if (tab === 'chart') {
+                chartContainer.style.display = 'block';
+                tabs[0].classList.add('active');
+            } else if (tab === 'candlestick') {
+                candlestickContainer.style.display = 'block';
+                tabs[1].classList.add('active');
+            } else if (tab === 'table') {
+                historyTable.style.display = 'block';
+                tabs[2].classList.add('active');
+            } else if (tab === 'profit') {
+                profitCalculator.style.display = 'block';
+                tabs[3].classList.add('active');
+            }
+        }
+
+        async function searchStock() {
+            const symbol = input.value.trim().toUpperCase();
+            
+            if (!symbol) {
+                showError('请输入股票代码');
+                return;
+            }
+
+            // 显示加载状态
+            loading.style.display = 'block';
+            result.style.display = 'none';
+            error.style.display = 'none';
+            searchBtn.disabled = true;
+
+            try {
+                // 获取实时数据
+                const response = await fetch(`/api/stock/${symbol}`);
+                const data = await response.json();
+
+                if (data.error) {
+                    loading.style.display = 'none';
+                    searchBtn.disabled = false;
+                    showError(data.error);
+                    return;
+                }
+
+                // 显示实时数据
+                displayResult(data);
+                currentSymbol = symbol;
+                currentPrice = data.close;
+
+                // 获取历史数据
+                const historyResponse = await fetch(`/api/stock/${symbol}/history?days=30`);
+                const historyDataResponse = await historyResponse.json();
+
+                loading.style.display = 'none';
+                searchBtn.disabled = false;
+
+                if (!historyDataResponse.error) {
+                    historyData = historyDataResponse.history;
+                    displayHistory(historyData);
+                    drawChart(historyData);
+                    drawCandlestickChart(historyData);
+                }
+
+            } catch (err) {
+                loading.style.display = 'none';
+                searchBtn.disabled = false;
+                showError('网络错误，请检查连接后重试');
+            }
+        }
+
+        function displayResult(data) {
+            document.getElementById('companyName').textContent = data.company;
+            document.getElementById('stockSymbol').textContent = data.symbol;
+            document.getElementById('stockDate').textContent = data.date;
+            document.getElementById('stockPrice').textContent = `$${data.close.toFixed(2)}`;
+            
+            const changeElement = document.getElementById('stockChange');
+            const changeText = data.change >= 0 
+                ? `▲ $${data.change.toFixed(2)} (+${data.change_percent.toFixed(2)}%)`
+                : `▼ $${Math.abs(data.change).toFixed(2)} (${data.change_percent.toFixed(2)}%)`;
+            
+            changeElement.textContent = changeText;
+            changeElement.className = `stock-change ${data.change >= 0 ? 'positive' : 'negative'}`;
+
+            document.getElementById('openPrice').textContent = `$${data.open.toFixed(2)}`;
+            document.getElementById('highPrice').textContent = `$${data.high.toFixed(2)}`;
+            document.getElementById('lowPrice').textContent = `$${data.low.toFixed(2)}`;
+            document.getElementById('volume').textContent = data.volume.toLocaleString();
+
+            result.style.display = 'block';
+            
+            // 默认显示图表
+            showTab('chart');
+        }
+
+        function displayHistory(history) {
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '';
+
+            // 反转数组，最新日期在前
+            const reversedHistory = [...history].reverse();
+
+            reversedHistory.forEach((day, index) => {
+                const prevDay = reversedHistory[index + 1];
+                const change = prevDay ? ((day.close - prevDay.close) / prevDay.close * 100) : 0;
+                
+                const row = document.createElement('tr');
+                const changeClass = change >= 0 ? 'price-up' : 'price-down';
+                const changeSymbol = change >= 0 ? '▲' : '▼';
+                
+                row.innerHTML = `
+                    <td>${day.date}</td>
+                    <td>$${day.open.toFixed(2)}</td>
+                    <td>$${day.high.toFixed(2)}</td>
+                    <td>$${day.low.toFixed(2)}</td>
+                    <td>$${day.close.toFixed(2)}</td>
+                    <td class="${changeClass}">${changeSymbol} ${Math.abs(change).toFixed(2)}%</td>
+                    <td>${day.volume.toLocaleString()}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function drawChart(history) {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            
+            // 销毁旧图表
+            if (priceChart) {
+                priceChart.destroy();
+            }
+
+            const dates = history.map(d => d.date);
+            const prices = history.map(d => d.close);
+
+            priceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: '收盘价',
+                        data: prices,
+                        borderColor: 'rgb(102, 126, 234)',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return '收盘价: $' + context.parsed.y.toFixed(2);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toFixed(2);
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+
+            document.getElementById('chartContainer').style.display = 'block';
+        }
+
+        function drawCandlestickChart(history) {
+            const canvas = document.getElementById('candlestickChart');
+            const ctx = canvas.getContext('2d');
+            
+            // 设置画布大小
+            canvas.width = canvas.offsetWidth;
+            canvas.height = 400;
+            
+            const padding = 50;
+            const width = canvas.width - padding * 2;
+            const height = canvas.height - padding * 2;
+            
+            // 获取价格范围
+            let minPrice = Infinity;
+            let maxPrice = -Infinity;
+            
+            history.forEach(d => {
+                minPrice = Math.min(minPrice, d.low);
+                maxPrice = Math.max(maxPrice, d.high);
+            });
+            
+            // 添加10%的边距
+            const priceRange = maxPrice - minPrice;
+            minPrice -= priceRange * 0.1;
+            maxPrice += priceRange * 0.1;
+            
+            const priceScale = height / (maxPrice - minPrice);
+            const candleWidth = width / history.length * 0.6;
+            const spacing = width / history.length;
+            
+            // 清空画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制背景网格
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                const y = padding + (height / 5) * i;
+                ctx.beginPath();
+                ctx.moveTo(padding, y);
+                ctx.lineTo(canvas.width - padding, y);
+                ctx.stroke();
+                
+                // 绘制价格标签
+                const price = maxPrice - (maxPrice - minPrice) / 5 * i;
+                ctx.fillStyle = '#666';
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'right';
+                ctx.fillText('$' + price.toFixed(2), padding - 10, y + 4);
+            }
+            
+            // 绘制K线
+            history.forEach((day, index) => {
+                const x = padding + spacing * index + spacing / 2;
+                const isUp = day.close >= day.open;
+                
+                // 计算坐标
+                const openY = padding + (maxPrice - day.open) * priceScale;
+                const closeY = padding + (maxPrice - day.close) * priceScale;
+                const highY = padding + (maxPrice - day.high) * priceScale;
+                const lowY = padding + (maxPrice - day.low) * priceScale;
+                
+                // 设置颜色
+                if (isUp) {
+                    ctx.strokeStyle = '#4caf50';
+                    ctx.fillStyle = '#4caf50';
+                } else {
+                    ctx.strokeStyle = '#f44336';
+                    ctx.fillStyle = '#f44336';
+                }
+                
+                ctx.lineWidth = 1;
+                
+                // 绘制高低线
+                ctx.beginPath();
+                ctx.moveTo(x, highY);
+                ctx.lineTo(x, lowY);
+                ctx.stroke();
+                
+                // 绘制蜡烛体
+                const bodyTop = Math.min(openY, closeY);
+                const bodyHeight = Math.abs(closeY - openY);
+                
+                if (isUp) {
+                    // 上涨：空心
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(x - candleWidth / 2, bodyTop, candleWidth, Math.max(bodyHeight, 1));
+                    ctx.strokeStyle = '#4caf50';
+                    ctx.strokeRect(x - candleWidth / 2, bodyTop, candleWidth, Math.max(bodyHeight, 1));
+                } else {
+                    // 下跌：实心
+                    ctx.fillStyle = '#f44336';
+                    ctx.fillRect(x - candleWidth / 2, bodyTop, candleWidth, Math.max(bodyHeight, 1));
+                }
+            });
+            
+            // 绘制日期标签（每隔几天显示一次）
+            const dateInterval = Math.ceil(history.length / 8);
+            ctx.fillStyle = '#666';
+            ctx.font = '10px Arial';
+            ctx.textAlign = 'center';
+            
+            history.forEach((day, index) => {
+                if (index % dateInterval === 0 || index === history.length - 1) {
+                    const x = padding + spacing * index + spacing / 2;
+                    const dateStr = day.date.substring(5); // 显示月-日
+                    ctx.save();
+                    ctx.translate(x, canvas.height - padding + 20);
+                    ctx.rotate(-Math.PI / 4);
+                    ctx.fillText(dateStr, 0, 0);
+                    ctx.restore();
+                }
+            });
+            
+            // 绘制标题
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 14px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText('K线图（蜡烛图）', padding, 20);
+            
+            // 绘制图例
+            ctx.font = '12px Arial';
+            const legendY = 30;
+            
+            // 上涨图例
+            ctx.fillStyle = '#4caf50';
+            ctx.fillRect(canvas.width - padding - 120, legendY - 8, 15, 15);
+            ctx.strokeStyle = '#4caf50';
+            ctx.strokeRect(canvas.width - padding - 120, legendY - 8, 15, 15);
+            ctx.fillStyle = '#666';
+            ctx.textAlign = 'left';
+            ctx.fillText('上涨', canvas.width - padding - 100, legendY + 3);
+            
+            // 下跌图例
+            ctx.fillStyle = '#f44336';
+            ctx.fillRect(canvas.width - padding - 50, legendY - 8, 15, 15);
+            ctx.fillStyle = '#666';
+            ctx.fillText('下跌', canvas.width - padding - 30, legendY + 3);
+            
+            // 添加鼠标悬停效果
+            canvas.onmousemove = function(e) {
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                
+                // 计算鼠标位置对应的K线索引
+                const index = Math.floor((mouseX - padding) / spacing);
+                
+                if (index >= 0 && index < history.length) {
+                    const day = history[index];
+                    canvas.title = `日期: ${day.date}\n开盘: $${day.open.toFixed(2)}\n最高: $${day.high.toFixed(2)}\n最低: $${day.low.toFixed(2)}\n收盘: $${day.close.toFixed(2)}`;
+                }
+            };
+        }
+
+        function calculateProfit() {
+            const purchasePrice = parseFloat(document.getElementById('purchasePrice').value);
+            const shareCount = parseInt(document.getElementById('shareCount').value);
+
+            if (!purchasePrice || !shareCount || purchasePrice <= 0 || shareCount <= 0) {
+                alert('请输入有效的买入价格和股数');
+                return;
+            }
+
+            const totalInvestment = purchasePrice * shareCount;
+            const currentValue = currentPrice * shareCount;
+            const profitAmount = currentValue - totalInvestment;
+            const profitPercent = (profitAmount / totalInvestment) * 100;
+
+            // 显示结果
+            document.getElementById('totalInvestment').textContent = '$' + totalInvestment.toFixed(2);
+            document.getElementById('currentValue').textContent = '$' + currentValue.toFixed(2);
+            document.getElementById('profitAmount').textContent = 
+                (profitAmount >= 0 ? '+$' : '-$') + Math.abs(profitAmount).toFixed(2);
+            document.getElementById('profitPercent').textContent = 
+                (profitPercent >= 0 ? '+' : '') + profitPercent.toFixed(2) + '%';
+
+            const profitResult = document.getElementById('profitResult');
+            profitResult.style.display = 'block';
+            
+            // 根据盈亏设置颜色
+            if (profitAmount >= 0) {
+                profitResult.className = 'profit-result profit-positive';
+            } else {
+                profitResult.className = 'profit-result profit-negative';
+            }
+        }
+
+        function showError(message) {
+            error.textContent = message;
+            error.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
